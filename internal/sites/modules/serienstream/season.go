@@ -2,7 +2,6 @@ package serienstream
 
 import (
 	"fmt"
-	"log/slog"
 	"strings"
 
 	"mfg-dl/internal/sites/model"
@@ -11,54 +10,49 @@ import (
 )
 
 func (service *Serienstream) Seasons(result model.SearchResult) (seasons []model.Season, err error) {
+	return service.seasonsFromUrl(result.Url, result)
+}
+
+func (service *Serienstream) seasonsFromUrl(url string, result model.SearchResult) (seasons []model.Season, err error) {
 	c := colly.NewCollector(
 		colly.MaxDepth(1),
-		colly.Async(true),
 	)
 
-	c.OnHTML("ul.nav.list-items-nav li.nav-item a[href]", func(e *colly.HTMLElement) {
-		href := e.Attr("href")
-		if href == "" {
-			return
+	c.OnHTML(`a.alphabet-link.nav-link[href#=/staffel-\d+/?$]`, func(e *colly.HTMLElement) {
+		href := strings.TrimSpace(e.Attr("href"))
+		if href != "" {
+			href = e.Request.AbsoluteURL(href)
 		}
 
-		if strings.Contains(href, "/episode-") {
-			return
+		seasonNum := strings.TrimSpace(e.Attr("data-season-pill"))
+		var seasonNumDigits strings.Builder
+		for _, r := range seasonNum {
+			if r >= '0' && r <= '9' {
+				seasonNumDigits.WriteRune(r)
+			}
 		}
 
-		label := e.Text
-		if label == "" {
-			return
-		}
-
-		isFilme := strings.Contains(href, "/filme") || strings.Contains(href, "/staffel-0")
-		isSeason := strings.Contains(href, "/staffel-") && !strings.Contains(href, "/staffel-0")
-
-		if !isFilme && !isSeason {
-			return
-		}
-
-		num := "00"
-		if isSeason {
-			num = fmt.Sprintf("%02s", strings.TrimSpace(label))
-			label = "Season" + label
+		seasonLabel := strings.Join(strings.Fields(e.Text), " ")
+		if strings.Contains(seasonLabel, "Filme") {
+			seasonLabel = "Alle " + seasonLabel
+		} else {
+			seasonLabel = "Staffel " + seasonLabel
 		}
 
 		seasons = append(seasons, model.Season{
-			Service:     Name,
-			Name:        result.Name,
-			Href:        href,
-			SeasonNum:   num,
-			SeasonLabel: strings.TrimSpace(label),
+			Service: service.Name(),
+			Name:    result.Name,
+
+			Url:         href,
+			SeasonNum:   fmt.Sprintf("%02s", seasonNumDigits.String()),
+			SeasonLabel: fmt.Sprintf("%02s", seasonLabel),
 		})
 	})
 
-	url := BaseURL + result.Href
 	err = c.Visit(url)
 	if err != nil {
-		slog.Error("failed visiting site", "url", url, "err", err)
+		return nil, err
 	}
 	c.Wait()
-
 	return seasons, nil
 }

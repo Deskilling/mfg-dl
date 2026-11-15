@@ -10,39 +10,38 @@ import (
 )
 
 func (service *Aniworld) Streams(episode model.Episode) (streams []model.Stream, err error) {
+	slog.Debug("extracting streams for", "episode", episode)
+	return service.streamsFromUrl(episode.Url, episode)
+}
+
+func (service *Aniworld) streamsFromUrl(url string, episode model.Episode) (streams []model.Stream, err error) {
 	c := colly.NewCollector(
 		colly.MaxDepth(1),
-		colly.Async(true),
 	)
 
-	c.OnHTML("ul.row li", func(e *colly.HTMLElement) {
-		hosterName := e.ChildText("h4")
-		if hosterName == "" {
-			hosterName = e.ChildAttr("i.icon", "title")
-			hosterName = strings.TrimPrefix(hosterName, "Hoster ")
-		}
+	c.OnHTML(`ul.row li[data-link-id]`, func(e *colly.HTMLElement) {
+		language := strings.TrimSpace(e.Attr("data-lang-key"))
+		dataLinkTarget := strings.TrimSpace(e.Attr("data-link-target"))
 
-		linkTarget := e.Attr("data-link-target")
-		if linkTarget == "" {
-			linkTarget = e.ChildAttr("a.watchEpisode", "href")
+		hoster := strings.TrimSpace(e.ChildAttr(`a.watchEpisode i.icon`, "title"))
+		if hoster != "" {
+			hoster = strings.TrimPrefix(hoster, "Hoster ")
 		}
-
-		langKey := e.Attr("data-lang-key")
 
 		streams = append(streams, model.Stream{
-			Service:                 Name,
+			Service:                 service.Name(),
 			Name:                    episode.Name,
-			Href:                    linkTarget,
 			SeasonNum:               episode.SeasonNum,
 			EpisodeTitle:            episode.EpisodeTitle,
 			EpisodeAlternativeTitle: episode.EpisodeAlternativeTitle,
 			EpisodeNum:              episode.EpisodeNum,
-			Hoster:                  hosterName,
-			Language:                AniLanguages[langKey],
+
+			Language: AniLanguages[language],
+			Url:      BaseURL + dataLinkTarget,
+			Hoster:   hoster,
 		})
 	})
 
-	url := BaseURL + episode.Href
 	err = c.Visit(url)
 	if err != nil {
 		slog.Error("failed visiting site", "url", url, "err", err)

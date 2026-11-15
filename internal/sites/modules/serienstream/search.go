@@ -47,7 +47,7 @@ func ParseSearch(data []byte) (search []model.SearchResult, err error) {
 		search = append(search, model.SearchResult{
 			Service: Name,
 			Name:    html.UnescapeString(v.Name),
-			Href:    v.URL,
+			Url:     BaseURL + v.URL,
 		})
 	}
 

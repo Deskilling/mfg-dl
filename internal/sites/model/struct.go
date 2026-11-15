@@ -25,14 +25,15 @@ type Languages struct {
 type Score struct {
 	Score   float64 `json:"score"`
 	Query   string  `json:"query"`
-	Href    string  `json:"href"`
+	Url     string  `json:"url"`
 	Service string  `json:"service"`
 }
 
 type SearchResult struct {
-	Service        string             `json:"service"`
-	Name           string             `json:"name"`
-	Href           string             `json:"href"`
+	Service string `json:"service"`
+	Name    string `json:"name"`
+
+	Url            string             `json:"url"`
 	Description    string             `json:"description"`
 	Cover          string             `json:"cover"`
 	CoverPath      string             `json:"coverPath"`
@@ -41,31 +42,36 @@ type SearchResult struct {
 }
 
 type Season struct {
-	Service     string `json:"service"`
-	Name        string `json:"name"`
-	Href        string `json:"href"`
+	Service string `json:"service"`
+	Name    string `json:"name"`
+
+	Url         string `json:"url"`
 	SeasonNum   string `json:"seasonNum"`
 	SeasonLabel string `json:"seasonLabel"`
 }
 
 type Episode struct {
-	Service                 string `json:"service"`
-	Name                    string `json:"name"`
-	Href                    string `json:"href"`
-	SeasonNum               string `json:"seasonNum"`
+	Service string `json:"service"`
+	Name    string `json:"name"`
+
+	SeasonNum string `json:"seasonNum"`
+
+	Url                     string `json:"url"`
 	EpisodeTitle            string `json:"episodeTitle"`
 	EpisodeAlternativeTitle string `json:"episodeAltTitle"`
 	EpisodeNum              string `json:"episodeNum"`
 }
 
 type Stream struct {
-	Service                 string `json:"service"`
-	Name                    string `json:"name"`
-	Href                    string `json:"href"`
+	Service string `json:"service"`
+	Name    string `json:"name"`
+
 	SeasonNum               string `json:"seasonNum"`
 	EpisodeTitle            string `json:"episodeTitle"`
 	EpisodeAlternativeTitle string `json:"episodeAltTitle"`
 	EpisodeNum              string `json:"episodeNum"`
-	Hoster                  string `json:"hoster"`
-	Language                string `json:"language"`
+
+	Url      string `json:"url"`
+	Hoster   string `json:"hoster"`
+	Language string `json:"language"`
 }

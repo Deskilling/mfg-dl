@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"mfg-dl/internal/core"
 	"mfg-dl/internal/search"
 	"mfg-dl/internal/sites"
 	"mfg-dl/internal/sites/model"
@@ -16,7 +17,9 @@ import (
 )
 
 func breadcrumbs(parts ...string) {
-	fmt.Print("\033[H\033[2J")
+	if core.GetConfig().Debug.LogLevel != -4 {
+		fmt.Print("\033[H\033[2J")
+	}
 	pterm.FgGray.Println(strings.Join(parts, " › "))
 	fmt.Println()
 }
@@ -128,7 +131,7 @@ search:
 	seasons, err := module.Seasons(model.SearchResult{
 		Service: module.Name(),
 		Name:    selectedResult.Name,
-		Href:    actualSelectedSeries.Href,
+		Url:     actualSelectedSeries.Url,
 
 		// only the three above are essential
 		// these are just extra

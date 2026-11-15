@@ -59,6 +59,9 @@ func main() {
 
 	slog.Error("finished", "err", tui.Tui())
 
+	// check if executed via termiinal or doubble click
+	// so it doesnt close in the end
+
 	/*
 		var err error = nil
 		switch core.GetConfig().Tui.Mode {

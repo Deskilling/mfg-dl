@@ -10,41 +10,40 @@ import (
 )
 
 func (service *Serienstream) Streams(episode model.Episode) (streams []model.Stream, err error) {
+	slog.Debug("gettings streams", "episode", episode)
+	return service.streamsFromUrl(episode.Url, episode)
+}
+
+func (service *Serienstream) streamsFromUrl(url string, episode model.Episode) (streams []model.Stream, err error) {
 	c := colly.NewCollector(
 		colly.MaxDepth(1),
-		colly.Async(true),
 	)
 
-	c.OnHTML("#episode-links button.link-box", func(e *colly.HTMLElement) {
-		href := e.Attr("data-play-url")
-		if href == "" {
-			return
-		}
-
-		hosterName := strings.TrimSpace(e.Attr("data-provider-name"))
-		if hosterName == "" {
-			return
-		}
-
+	c.OnHTML(`button.link-box.btn.btn-dark[data-provider-name][data-language-label]`, func(e *colly.HTMLElement) {
 		language := strings.TrimSpace(e.Attr("data-language-label"))
-		if language == "" {
-			return
+		hoster := strings.TrimSpace(e.Attr("data-provider-name"))
+
+		dataPlayUrl := strings.TrimSpace(e.Attr("data-play-url"))
+		if dataPlayUrl != "" {
+			dataPlayUrl = e.Request.AbsoluteURL(dataPlayUrl)
 		}
 
 		streams = append(streams, model.Stream{
-			Service:                 Name,
-			Name:                    episode.Name,
-			Href:                    href,
+			Service: service.Name(),
+			Name:    episode.Name,
+
 			SeasonNum:               episode.SeasonNum,
 			EpisodeTitle:            episode.EpisodeTitle,
 			EpisodeAlternativeTitle: episode.EpisodeAlternativeTitle,
 			EpisodeNum:              episode.EpisodeNum,
-			Hoster:                  hosterName,
-			Language:                language,
+
+			Language: language,
+			Hoster:   hoster,
+			Url:      dataPlayUrl,
 		})
 	})
 
-	err = c.Visit(BaseURL + episode.Href)
+	err = c.Visit(url)
 	if err != nil {
 		slog.Error("failed visiting url", "err", err)
 	}

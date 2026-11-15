@@ -9,54 +9,47 @@ import (
 	"github.com/gocolly/colly/v2"
 )
 
-func (service *Aniworld) Seasons(result model.SearchResult) (seasons []model.Season, err error) {
+func (service *Aniworld) Seasons(result model.SearchResult) ([]model.Season, error) {
+	slog.Debug("extracting seasons for", "searchResult", result)
+
+	return service.seasonsFromUrl(result.Url, result)
+}
+
+func (service *Aniworld) seasonsFromUrl(url string, result model.SearchResult) (seasons []model.Season, err error) {
 	c := colly.NewCollector(
 		colly.MaxDepth(1),
-		colly.Async(true),
 	)
 
-	c.OnHTML(".hosterSiteDirectNav a[href]", func(e *colly.HTMLElement) {
-		href := e.Attr("href")
-		if href == "" {
-			return
+	c.OnHTML(`div.hosterSiteDirectNav a[href#=/filme|/staffel-\d$]`, func(e *colly.HTMLElement) {
+		href := strings.TrimSpace(e.Attr("href"))
+		if href != "" {
+			href = e.Request.AbsoluteURL(href)
 		}
 
-		label := e.Attr("title")
-		if label == "" {
-			return
-		}
+		seasonLabel := strings.TrimSpace(e.Attr("title"))
 
-		num := "0"
-		isFilme := strings.Contains(href, "/filme")
-		isSeason := strings.Contains(href, "/staffel-")
-
-		if !isFilme && !isSeason {
-			return
-		}
-
-		if isSeason {
-			num = strings.TrimPrefix(label, "Staffel ")
-		}
-
-		formattedNumber := fmt.Sprintf("%02s", num)
-
-		if strings.Contains(href, "/episode-") {
-			return
+		seasonNum := strings.Join(strings.Fields(e.Text), " ")
+		var seasonNumDigits strings.Builder
+		for _, r := range seasonNum {
+			if r >= '0' && r <= '9' {
+				seasonNumDigits.WriteRune(r)
+			}
 		}
 
 		seasons = append(seasons, model.Season{
-			Service:     Name,
-			Name:        result.Name,
-			Href:        href,
-			SeasonNum:   formattedNumber,
-			SeasonLabel: label,
+			Service: service.Name(),
+			Name:    result.Name,
+
+			Url:         href,
+			SeasonLabel: seasonLabel,
+			SeasonNum:   fmt.Sprintf("%02s", seasonNumDigits.String()),
 		})
 	})
 
-	url := BaseURL + result.Href
 	err = c.Visit(url)
 	if err != nil {
-		slog.Error("failed visiting site", "url", url, "err", err)
+		slog.Error("failed visiting", "err", err)
+		return nil, err
 	}
 	c.Wait()
 

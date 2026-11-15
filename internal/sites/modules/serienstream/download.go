@@ -15,8 +15,7 @@ func (service *Serienstream) Download(stream model.Stream) (err error) {
 		return nil
 	}
 
-	url := BaseURL + stream.Href
-	location, err := request.Redirect(nil, url)
+	location, err := request.Redirect(nil, stream.Url)
 	if err != nil {
 		return fmt.Errorf("failed to resolve redirect: %w", err)
 	}
