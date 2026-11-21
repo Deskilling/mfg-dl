@@ -49,5 +49,5 @@ func (service *Serienstream) streamsFromUrl(url string, episode model.Episode) (
 	}
 	c.Wait()
 
-	return streams, nil
+	return streams, err
 }

@@ -48,5 +48,5 @@ func (service *Aniworld) streamsFromUrl(url string, episode model.Episode) (stre
 	}
 	c.Wait()
 
-	return streams, nil
+	return streams, err
 }

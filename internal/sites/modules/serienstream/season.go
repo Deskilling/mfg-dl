@@ -45,7 +45,7 @@ func (service *Serienstream) seasonsFromUrl(url string, result model.SearchResul
 
 			Url:         href,
 			SeasonNum:   fmt.Sprintf("%02s", seasonNumDigits.String()),
-			SeasonLabel: fmt.Sprintf("%02s", seasonLabel),
+			SeasonLabel: seasonLabel,
 		})
 	})
 

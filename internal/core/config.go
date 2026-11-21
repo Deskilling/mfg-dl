@@ -129,7 +129,7 @@ func InitConfig() error {
 			return err
 		}
 
-		slog.Warn("Renamed old config: %s -> %s", configLocation, configLocation+".old")
+		slog.Warn("Renamed old config", "from", configLocation, "to", configLocation+".old")
 		return InitConfig()
 	}
 

@@ -156,7 +156,7 @@ search:
 		selectedSeasons = seasons
 	}
 	if len(selectedSeasons) == 0 {
-		return errors.New("invalid seasons selection (expected atleast one)")
+		return errors.New("invalid seasons selection (expected at least one)")
 	}
 
 	var toDownloadEpisodes []model.Episode
@@ -178,7 +178,7 @@ search:
 			toDownloadEpisodes = episodes
 		}
 		if len(toDownloadEpisodes) == 0 {
-			return errors.New("invalid episodes selection (expected atleast one)")
+			return errors.New("invalid episodes selection (expected at least one)")
 		}
 	} else {
 		for _, season := range selectedSeasons {
@@ -191,9 +191,8 @@ search:
 		}
 	}
 
-	// idk how this could happen
-	if len(toDownloadEpisodes) < 1 {
-		return fmt.Errorf("yolo das war wohl richtig doof von dir :(")
+	if len(toDownloadEpisodes) == 0 {
+		return errors.New("no episodes found for the selected seasons")
 	}
 
 	var toDownloadStreams []model.Stream
@@ -219,7 +218,8 @@ search:
 		}
 
 		if len(languages) == 0 {
-			return errors.New("gg")
+			slog.Warn("no streams found, skipping", "episode", episode.EpisodeNum)
+			continue
 		}
 
 		if selectedLanguages == nil {
@@ -284,7 +284,7 @@ search:
 		}
 
 		if chosen == nil {
-			slog.Warn("skip ggs")
+			slog.Warn("no stream matches the selected languages, skipping", "episode", episode.EpisodeNum)
 			continue
 		}
 		toDownloadStreams = append(toDownloadStreams, *chosen)

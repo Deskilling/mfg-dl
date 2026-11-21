@@ -90,11 +90,16 @@ func Search(query string) (results []model.SearchResult, err error) {
 			v.ReleaseDate = v.ReleaseDate[:4]
 		}
 
+		cover := ""
+		if v.PosterPath != "" {
+			cover = "https://image.tmdb.org/t/p/w1280" + v.PosterPath
+		}
+
 		results = append(results, model.SearchResult{
 			Service:        "TMDB",
 			Name:           util.NormalizeString(v.Title),
 			Url:            fmt.Sprintf("tmdb.org/%s/%d", v.MediaType, v.ID),
-			Cover:          fmt.Sprintf("https://image.tmdb.org/t/p/w1280/%s", v.PosterPath),
+			Cover:          cover,
 			ProductionYear: v.ReleaseDate,
 			Description:    v.Overview,
 		})

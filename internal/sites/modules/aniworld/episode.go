@@ -21,6 +21,10 @@ func (service *Aniworld) episodesFromURL(url string, season model.Season) (episo
 		episodeTitle := strings.Join(strings.Fields(e.DOM.Find(`td.seasonEpisodeTitle strong`).First().Text()), " ")
 		episodeAlternativeTitle := strings.Join(strings.Fields(e.DOM.Find(`td.seasonEpisodeTitle span`).First().Text()), " ")
 
+		if episodeTitle == "" {
+			episodeTitle = episodeAlternativeTitle
+		}
+
 		episodeNum := strings.Join(strings.Fields(e.DOM.Find(`td[class*="season"][class*="EpisodeID"] a`).First().Text()), " ")
 		var episodeNumDigits strings.Builder
 		for _, r := range episodeNum {

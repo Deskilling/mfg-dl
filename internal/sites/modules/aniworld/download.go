@@ -11,7 +11,7 @@ import (
 
 func (service *Aniworld) Download(stream model.Stream) (err error) {
 	if !slices.Contains(Hoster, stream.Hoster) {
-		return nil
+		return fmt.Errorf("unsupported hoster %q (supported: %v)", stream.Hoster, Hoster)
 	}
 
 	location, err := request.Redirect(nil, stream.Url)
@@ -25,7 +25,6 @@ func (service *Aniworld) Download(stream model.Stream) (err error) {
 	case "VOE":
 		return service.voe.BaseDownload(location, output)
 	default:
+		return fmt.Errorf("unsupported hoster %q", stream.Hoster)
 	}
-
-	return nil
 }

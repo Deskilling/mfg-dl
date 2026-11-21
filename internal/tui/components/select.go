@@ -10,6 +10,9 @@ import (
 
 func SingleSelect[T any](options []T, enableFilter bool, label func(T) string) (T, error) {
 	var null T
+	if len(options) == 0 {
+		return null, errors.New("no options to select from")
+	}
 
 	labels := make([]string, len(options))
 	for i, o := range options {
@@ -27,6 +30,9 @@ func SingleSelect[T any](options []T, enableFilter bool, label func(T) string) (
 	}
 
 	index := slices.Index(labels, selected)
+	if index < 0 {
+		return null, errors.New("selected option not found")
+	}
 	return options[index], nil
 }
 
@@ -54,6 +60,9 @@ func MultiSelect[T any](options []T, enableFilter bool, label func(T) string) ([
 	selected := make([]T, 0, len(selectedLabels))
 	for _, l := range selectedLabels {
 		idx := slices.Index(labels, l)
+		if idx < 0 {
+			continue
+		}
 		selected = append(selected, options[idx])
 	}
 

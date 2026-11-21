@@ -72,6 +72,9 @@ func DownloadSegments(index m3u8.Index, baseURL, directory string) (err error) {
 	retryDelay := time.Duration(cfg.RetryDelay) * time.Second
 	var stillFailed []error
 	for attempt := range cfg.MaxRetires {
+		if len(failed) == 0 {
+			break
+		}
 		retryReqs := make([]*grab.Request, 0, len(failed))
 		for _, j := range failed {
 			req, err := grab.NewRequest(j.file, j.url)

@@ -55,7 +55,7 @@ func CheckInstalled() (err error) {
 				err = cmd.Run()
 
 				if err != nil {
-					return errors.New("failed to install using Winget")
+					return errors.New("failed to install using Homebrew")
 				}
 
 				return nil

@@ -61,7 +61,7 @@ func Get(client *http.Client, endpoint string, headers ...map[string]string) (bo
 					slog.Debug("Using cached request", "file", path)
 					data, err := filesystem.ReadFile(path)
 					if err == nil {
-						return []byte(data), nil
+						return data, nil
 					}
 				}
 			}

@@ -11,8 +11,8 @@ import (
 )
 
 func (service *Serienstream) Download(stream model.Stream) (err error) {
-	if slices.Index(Hoster, stream.Hoster) < 0 {
-		return nil
+	if !slices.Contains(Hoster, stream.Hoster) {
+		return fmt.Errorf("unsupported hoster %q (supported: %v)", stream.Hoster, Hoster)
 	}
 
 	location, err := request.Redirect(nil, stream.Url)
@@ -26,7 +26,6 @@ func (service *Serienstream) Download(stream model.Stream) (err error) {
 	case "VOE":
 		return service.voe.BaseDownload(location, output)
 	default:
+		return fmt.Errorf("unsupported hoster %q", stream.Hoster)
 	}
-
-	return nil
 }
