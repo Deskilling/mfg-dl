@@ -99,7 +99,7 @@ func VoeRedirect(htmlContent string) (url string, err error) {
 
 	matches := re.FindStringSubmatch(htmlContent)
 
-	if len(matches) <= 0 {
+	if len(matches) == 0 {
 		return "", fmt.Errorf("no URL found in the provided HTML content")
 	}
 

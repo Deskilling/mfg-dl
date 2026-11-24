@@ -50,7 +50,7 @@ func HandleScore(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// TODO
-	//search.Match(&selected, allServiceResults)
+	// search.Match(&selected, allServiceResults)
 	err := json.NewEncoder(w).Encode(selected)
 	slog.Error("failed encoding json", "err", err)
 
