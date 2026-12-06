@@ -3,51 +3,57 @@ package aniworld
 import (
 	"fmt"
 	"mfg-dl/internal/sites/model"
+	"strings"
 
-	"charm.land/log/v2"
 	"github.com/gocolly/colly/v2"
 )
 
-func (service *Aniworld) Episodes(season model.Season) (episodes []model.Episode, err error) {
+func (service *Aniworld) Episodes(season model.Season) ([]model.Episode, error) {
+	return service.episodesFromURL(season.Url, season)
+}
+
+func (service *Aniworld) episodesFromURL(url string, season model.Season) (episodes []model.Episode, err error) {
 	c := colly.NewCollector(
 		colly.MaxDepth(1),
 	)
 
-	c.OnHTML("table.seasonEpisodesList tbody tr", func(e *colly.HTMLElement) {
-		numberText := e.Attr("data-episode-season-id")
-		if numberText == "" {
-			return
+	c.OnHTML(`tr[itemprop="episode"]`, func(e *colly.HTMLElement) {
+		episodeTitle := strings.Join(strings.Fields(e.DOM.Find(`td.seasonEpisodeTitle strong`).First().Text()), " ")
+		episodeAlternativeTitle := strings.Join(strings.Fields(e.DOM.Find(`td.seasonEpisodeTitle span`).First().Text()), " ")
+
+		if episodeTitle == "" {
+			episodeTitle = episodeAlternativeTitle
 		}
 
-		var numberStr string
-		for _, char := range numberText {
-			if char >= '0' && char <= '9' {
-				numberStr += string(char)
+		episodeNum := strings.Join(strings.Fields(e.DOM.Find(`td[class*="season"][class*="EpisodeID"] a`).First().Text()), " ")
+		var episodeNumDigits strings.Builder
+		for _, r := range episodeNum {
+			if r >= '0' && r <= '9' {
+				episodeNumDigits.WriteRune(r)
 			}
 		}
 
-		formattedNumber := fmt.Sprintf("%02s", numberStr)
-		mainTitle := e.ChildText("td.seasonEpisodeTitle a strong")
-		secondaryTitle := e.ChildText("td.seasonEpisodeTitle a span")
-
-		href := e.ChildAttr("td.seasonEpisodeTitle a", "href")
+		href := strings.TrimSpace(e.ChildAttr(`td[class*="season"][class*="EpisodeID"] a`, "href"))
+		if href != "" {
+			href = e.Request.AbsoluteURL(href)
+		}
 
 		episodes = append(episodes, model.Episode{
-			Service:                 Name,
-			Name:                    season.Name,
-			Href:                    href,
-			SeasonNum:               season.SeasonNum,
-			EpisodeTitle:            mainTitle,
-			EpisodeAlternativeTitle: secondaryTitle,
-			EpisodeNum:              formattedNumber,
+			Service:   service.Name(),
+			Name:      season.Name,
+			SeasonNum: season.SeasonNum,
+
+			EpisodeTitle:            episodeTitle,
+			EpisodeAlternativeTitle: episodeAlternativeTitle,
+			EpisodeNum:              fmt.Sprintf("%02s", episodeNumDigits.String()),
+			Url:                     href,
 		})
 	})
 
-	err = c.Visit(BaseURL + season.Href)
+	err = c.Visit(url)
 	if err != nil {
-		log.Error(err)
+		return nil, err
 	}
 	c.Wait()
-
-	return episodes, err
+	return episodes, nil
 }

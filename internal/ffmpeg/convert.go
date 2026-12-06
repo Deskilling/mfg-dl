@@ -12,7 +12,10 @@ import (
 )
 
 func ConvertTSFilesToVideo(directory, output string, args []string) (err error) {
-	filesystem.CreatePath(output)
+	err = filesystem.CreatePath(output)
+	if err != nil {
+		return fmt.Errorf("failed creating video file: %w", err)
+	}
 
 	tsFiles, err := filesystem.ReadDirectory(directory, ".ts")
 	if err != nil {
@@ -40,24 +43,30 @@ func ConvertTSFilesToVideo(directory, output string, args []string) (err error) 
 		return numI < numJ
 	})
 
-	listFile, err := os.Create(directory + "segments.txt")
+	listPath := filepath.Join(directory, "segments.txt")
+	listFile, err := os.Create(listPath) // #nosec G304 -- directory is our own temp dir
 	if err != nil {
 		return err
 	}
-	defer listFile.Close()
 
 	for _, file := range tsFiles {
-		_, err := fmt.Fprintf(listFile, "file '%s'\n", file.Name())
+		_, err = fmt.Fprintf(listFile, "file '%s'\n", file.Name())
 		if err != nil {
+			_ = listFile.Close()
 			return err
 		}
+	}
+
+	err = listFile.Close()
+	if err != nil {
+		return err
 	}
 
 	var finalArgs []string
 	for _, arg := range args {
 		switch arg {
 		case "input":
-			finalArgs = append(finalArgs, "-i", listFile.Name())
+			finalArgs = append(finalArgs, "-i", listPath)
 		case "output":
 			finalArgs = append(finalArgs, output)
 		default:
@@ -65,15 +74,10 @@ func ConvertTSFilesToVideo(directory, output string, args []string) (err error) 
 		}
 	}
 
-	cmd := exec.Command("ffmpeg", finalArgs...)
+	cmd := exec.Command("ffmpeg", finalArgs...) // #nosec G204 -- args come from the user config
 
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
-	err = cmd.Run()
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return cmd.Run()
 }

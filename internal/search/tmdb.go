@@ -3,14 +3,13 @@ package search
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"sort"
 
 	"mfg-dl/internal/request"
 	"mfg-dl/internal/sites/model"
 	"mfg-dl/internal/util"
-
-	"charm.land/log/v2"
 )
 
 // var tmdbAPIKey = "TMDB_API_KEY"
@@ -79,7 +78,7 @@ func Search(query string) (results []model.SearchResult, err error) {
 		}
 
 		if v.VoteCount < 2 && v.Popularity < 1.0 {
-			log.Debug("Excluded", "title", v.Title, "voteCount", v.VoteCount, "popularity", v.Popularity)
+			slog.Debug("Excluded", "title", v.Title, "voteCount", v.VoteCount, "popularity", v.Popularity)
 			continue
 		}
 
@@ -91,11 +90,16 @@ func Search(query string) (results []model.SearchResult, err error) {
 			v.ReleaseDate = v.ReleaseDate[:4]
 		}
 
+		cover := ""
+		if v.PosterPath != "" {
+			cover = "https://image.tmdb.org/t/p/w1280" + v.PosterPath
+		}
+
 		results = append(results, model.SearchResult{
 			Service:        "TMDB",
 			Name:           util.NormalizeString(v.Title),
-			Href:           fmt.Sprintf("/%s/%d", v.MediaType, v.ID),
-			Cover:          fmt.Sprintf("https://image.tmdb.org/t/p/w1280/%s", v.PosterPath),
+			Url:            fmt.Sprintf("tmdb.org/%s/%d", v.MediaType, v.ID),
+			Cover:          cover,
 			ProductionYear: v.ReleaseDate,
 			Description:    v.Overview,
 		})

@@ -2,14 +2,12 @@ package endpoint
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 
-	"mfg-dl/internal/search"
 	"mfg-dl/internal/sites"
 	"mfg-dl/internal/sites/model"
 	"mfg-dl/internal/util"
-
-	"charm.land/log/v2"
 )
 
 /*
@@ -38,7 +36,7 @@ func HandleScore(w http.ResponseWriter, r *http.Request) {
 	for _, site := range sites.Modules {
 		results, err := site.Search(util.NormalizeString(selected.Name))
 		if err != nil {
-			log.Error("score search failed", "service", site.Name(), "err", err)
+			slog.Error("score search failed", "service", site.Name(), "err", err)
 			continue
 		}
 		if len(results) > 0 {
@@ -51,6 +49,9 @@ func HandleScore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	search.Match(&selected, allServiceResults)
-	json.NewEncoder(w).Encode(selected)
+	// TODO
+	// search.Match(&selected, allServiceResults)
+	err := json.NewEncoder(w).Encode(selected)
+	slog.Error("failed encoding json", "err", err)
+
 }

@@ -2,10 +2,13 @@ package search
 
 import (
 	"bytes"
+	"log/slog"
 	"math"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
+	"mfg-dl/internal/sites"
 	"mfg-dl/internal/sites/model"
 )
 
@@ -47,7 +50,7 @@ func Calculate(s1, s2 string) float64 {
 
 	var m uint = 0
 	var matches []bool
-	for i := 0; i < len(runes1); i++ {
+	for i := range runes1 {
 		match := false
 		if runes1[i] == runes2[i] {
 			m++
@@ -62,7 +65,7 @@ func Calculate(s1, s2 string) float64 {
 
 	var t float64 = 0
 	slider := runes2[0:window]
-	for i := 0; i < len(runes1); i++ {
+	for i := range runes1 {
 
 		if matches[i] {
 			continue
@@ -94,12 +97,11 @@ func Calculate(s1, s2 string) float64 {
 	term2 = float64(m) / float64(len(runes2))
 	term3 = (float64(uint(float64(m) - t))) / float64(m)
 
-	var simj float64
-	simj = (term1 + term2 + term3) / 3
+	simj := (term1 + term2 + term3) / 3
 
-	var p float64 = 0.1
+	p := 0.1
 	var l uint = 0
-	var common_prefix uint = uint(math.Min(4.0, float64(len(s1))))
+	common_prefix := uint(math.Min(4.0, float64(len(s1))))
 	for i := 0; i < len(s1[0:common_prefix]); i++ {
 		if s1[0:common_prefix][i] == s2[0:common_prefix][i] {
 			l++
@@ -109,22 +111,34 @@ func Calculate(s1, s2 string) float64 {
 	return simj + float64(l)*p*(1-simj)
 }
 
-func Match(selected *model.SearchResult, services [][]model.SearchResult) {
-	if selected.Score == nil {
-		selected.Score = make(map[string]model.Score)
-	}
-	for _, service := range services {
-		for _, u := range service {
-			score := Calculate(selected.Name, u.Name)
-			s := selected.Score[u.Service]
-			if score > s.Score {
-				s.Query = u.Name
-				s.Score = score
-				s.Href = u.Href
-				selected.Score[u.Service] = s
-			} else {
-				// TODO - When new module do smth here
-			}
+func Match(searchResult model.SearchResult) (model.SearchResult, error) {
+	searchResult.Score = make(map[string][]model.Score, len(sites.Modules))
+
+	for _, site := range sites.Modules {
+		siteResults, err := site.Search(searchResult.Name)
+		if err != nil {
+			slog.Error("failed searching for matching", "err", err)
+			continue
 		}
+
+		// searchResult.Score.Canidates[site.Name()] = make([]model.Score, len(siteResults))
+
+		for _, u := range siteResults {
+			score := model.Score{
+				Score:   Calculate(searchResult.Name, u.Name),
+				Url:     u.Url,
+				Query:   u.Name,
+				Service: site.Name(),
+			}
+
+			searchResult.Score[site.Name()] = append(searchResult.Score[site.Name()], score)
+		}
+
+		// sites should already sort via most relevance but to be sure
+		sort.Slice(searchResult.Score[site.Name()], func(i, j int) bool {
+			return searchResult.Score[site.Name()][i].Score < searchResult.Score[site.Name()][j].Score
+		})
 	}
+
+	return searchResult, nil
 }

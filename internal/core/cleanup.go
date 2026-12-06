@@ -1,12 +1,11 @@
 package core
 
 import (
+	"log/slog"
 	"os"
 	"time"
 
 	"github.com/Deskilling/gopkg/pkg/filesystem"
-
-	"charm.land/log/v2"
 )
 
 func CleanUp() {
@@ -23,17 +22,21 @@ func CleanUp() {
 		if time.Since(stat.ModTime()) > time.Minute*time.Duration(GetConfig().Cache.Minutes) {
 			err = filesystem.DeleteFile(file)
 			if err != nil {
-				return
+				slog.Debug("failed deleting cache file", "file", file, "err", err)
 			}
 		}
 	}
 }
 
 func CreateCleanupTask() {
-	log.Info("Starting Cleanup Task")
+	slog.Info("Starting Cleanup Task")
 	go func() {
 		CleanUp()
-		ticker := time.NewTicker(time.Minute * time.Duration(GetConfig().Cache.CleanMinutes))
+		interval := time.Minute * time.Duration(GetConfig().Cache.CleanMinutes)
+		if interval <= 0 {
+			return
+		}
+		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for range ticker.C {
 			CleanUp()

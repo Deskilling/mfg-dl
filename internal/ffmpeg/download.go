@@ -3,6 +3,7 @@ package ffmpeg
 import (
 	"bufio"
 	"fmt"
+	"log/slog"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -18,7 +19,7 @@ func GetTotalMicro(url string) (totalMicro int, err error) {
 		"-of", "default=noprint_wrappers=1:nokey=1",
 	}
 
-	out, err := exec.Command("ffprobe", args...).Output()
+	out, err := exec.Command("ffprobe", args...).Output() // #nosec G204 -- fixed binary, url is passed as a single arg
 	if err != nil {
 		return 0, err
 	}
@@ -37,7 +38,10 @@ func GetTotalMicro(url string) (totalMicro int, err error) {
 }
 
 func DownloadHLS(url, output string) (err error) {
-	filesystem.CreatePath(output)
+	err = filesystem.CreatePath(output)
+	if err != nil {
+		return fmt.Errorf("failed creating video file: %w", err)
+	}
 
 	// totalMicro, _ := GetTotalMicro(url)
 
@@ -53,7 +57,7 @@ func DownloadHLS(url, output string) (err error) {
 		output,
 	}
 
-	cmd := exec.Command("ffmpeg", args...)
+	cmd := exec.Command("ffmpeg", args...) // #nosec G204 -- fixed binary, url is passed as a single arg
 
 	stdoutPipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -67,18 +71,26 @@ func DownloadHLS(url, output string) (err error) {
 		return err
 	}
 
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		scanner := bufio.NewScanner(stdoutPipe)
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
 
-			_, ok := strings.CutPrefix(line, "out_time_us=")
+			mfg, ok := strings.CutPrefix(line, "out_time_us=")
 			if ok {
+				slog.Debug("alta", "mfg", mfg)
 				// TODO
 			}
 		}
+		err := scanner.Err()
+		if err != nil {
+			slog.Error("Failed reading from stdout", "err", err)
+		}
 	}()
 
+	<-done
 	err = cmd.Wait()
 	if err != nil {
 		return err

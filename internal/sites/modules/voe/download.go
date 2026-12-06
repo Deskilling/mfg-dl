@@ -10,7 +10,6 @@ import (
 	"mfg-dl/internal/ffmpeg"
 	"mfg-dl/internal/request"
 	"mfg-dl/internal/stream"
-	"mfg-dl/internal/util"
 
 	"github.com/Deskilling/gopkg/pkg/m3u8"
 
@@ -24,12 +23,12 @@ func (service Voe) BaseDownload(voeUrl, output string) (err error) {
 
 	baseHtml, err := request.Get(service.client, voeUrl)
 	if err != nil {
-		return fmt.Errorf("Failed to get voe: %w", err)
+		return fmt.Errorf("failed to get voe: %w", err)
 	}
 
 	baseUrl, err := VoeRedirect(string(baseHtml))
 	if err != nil {
-		return fmt.Errorf("Failed to extract voe url: %w", err)
+		return fmt.Errorf("failed to extract voe url: %w", err)
 	}
 
 	err = service.PlayerDownload(baseUrl, output)
@@ -45,17 +44,12 @@ func (service Voe) PlayerDownload(voeUrl, output string) (err error) {
 		return nil
 	}
 
-	voeHtml, err := request.Get(service.client, voeUrl)
-	if err != nil {
-		return fmt.Errorf("failed getting voe player: %w", err)
-	}
-
-	parsed, err := Parse(string(voeHtml))
+	parsed, err := Parse(voeUrl)
 	if err != nil {
 		return fmt.Errorf("failed parsing voe streams: %w", err)
 	}
 
-	parsed.Directory = util.RemoveAfterSymbol(parsed.FileCode, "/")
+	parsed.Directory, _, _ = strings.Cut(parsed.FileCode, "/")
 
 	if core.GetConfig().Downloads.FfmpegDownload {
 		err = ffmpeg.DownloadHLS(parsed.Source, output)

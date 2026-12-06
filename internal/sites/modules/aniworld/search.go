@@ -45,12 +45,13 @@ func ParseSearch(data []byte) (search []model.SearchResult, err error) {
 
 	for _, v := range searchResults {
 		search = append(search, model.SearchResult{
-			Service:        Name,
 			Name:           html.UnescapeString(v.Name),
-			Href:           "/anime/stream/" + v.Href,
+			Url:            BaseURL + "/anime/stream/" + v.Href,
 			Description:    html.UnescapeString(v.Description),
 			Cover:          v.Cover,
 			ProductionYear: v.ProductionYear,
+
+			Service: Name,
 		})
 	}
 
