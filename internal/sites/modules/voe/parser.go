@@ -8,7 +8,7 @@ import (
 
 	"mfg-dl/internal/util"
 
-	"github.com/PuerkitoBio/goquery"
+	"github.com/gocolly/colly/v2"
 )
 
 type VoeStream struct {
@@ -41,29 +41,42 @@ type VoeStream struct {
 	Directory string
 }
 
-func Parse(html string) (stream *VoeStream, err error) {
-	if html == "" {
-		return nil, fmt.Errorf("not html parsed")
+func Parse(url string) (stream *VoeStream, err error) {
+	if url == "" {
+		return nil, fmt.Errorf("no url passed")
 	}
 
-	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
+	c := colly.NewCollector(
+		colly.MaxDepth(1),
+	)
+
+	var jsonText string
+	found := false
+	c.OnHTML(`script[type='application/json']`, func(e *colly.HTMLElement) {
+		if found {
+			return
+		}
+		found = true
+		jsonText = e.Text
+	})
+
+	err = c.Visit(url)
 	if err != nil {
-		return nil, fmt.Errorf("could not create goquery document: %w", err)
+		return nil, fmt.Errorf("could not visit voe player: %w", err)
 	}
+	c.Wait()
 
-	jsonElem := doc.Find("script[type='application/json']").First()
-	if jsonElem.Length() == 0 {
+	if !found {
 		return nil, fmt.Errorf("no JSON found")
 	}
 
-	string := strings.TrimPrefix(strings.TrimSuffix(strings.TrimSpace(jsonElem.Text()), `"]`), `["`)
+	string := strings.TrimPrefix(strings.TrimSuffix(strings.TrimSpace(jsonText), `"]`), `["`)
 	string = util.Rot13(string)
 	string = VoeRemovePatterns(string)
 
 	string, err = util.Base64Decode(string)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode base64: %w", err)
-
 	}
 
 	string = util.ShiftChars(string, 3)

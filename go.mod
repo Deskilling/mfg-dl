@@ -5,7 +5,6 @@ go 1.26.5
 require (
 	atomicgo.dev/keyboard v0.2.9
 	github.com/Deskilling/gopkg v0.0.0-20260524003135-ac1b6016b47e
-	github.com/PuerkitoBio/goquery v1.13.0
 	github.com/cavaliergopher/grab/v3 v3.0.1
 	github.com/gocolly/colly/v2 v2.3.0
 	github.com/pterm/pterm v0.12.83
@@ -15,6 +14,7 @@ require (
 require (
 	atomicgo.dev/cursor v0.2.0 // indirect
 	atomicgo.dev/schedule v0.1.0 // indirect
+	github.com/PuerkitoBio/goquery v1.11.0 // indirect
 	github.com/andybalholm/cascadia v1.3.4 // indirect
 	github.com/antchfx/htmlquery v1.3.5 // indirect
 	github.com/antchfx/xmlquery v1.5.0 // indirect

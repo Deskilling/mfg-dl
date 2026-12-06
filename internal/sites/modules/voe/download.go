@@ -44,12 +44,7 @@ func (service Voe) PlayerDownload(voeUrl, output string) (err error) {
 		return nil
 	}
 
-	voeHtml, err := request.Get(service.client, voeUrl)
-	if err != nil {
-		return fmt.Errorf("failed getting voe player: %w", err)
-	}
-
-	parsed, err := Parse(string(voeHtml))
+	parsed, err := Parse(voeUrl)
 	if err != nil {
 		return fmt.Errorf("failed parsing voe streams: %w", err)
 	}
