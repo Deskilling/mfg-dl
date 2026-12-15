@@ -2,16 +2,11 @@ package voe
 
 import (
 	"fmt"
-	"io"
 	"regexp"
 	"strings"
 
-	"mfg-dl/internal/core"
 	"mfg-dl/internal/ffmpeg"
 	"mfg-dl/internal/request"
-	"mfg-dl/internal/stream"
-
-	"github.com/Deskilling/gopkg/pkg/m3u8"
 
 	"github.com/Deskilling/gopkg/pkg/filesystem"
 )
@@ -51,54 +46,56 @@ func (service Voe) PlayerDownload(voeUrl, output string) (err error) {
 
 	parsed.Directory, _, _ = strings.Cut(parsed.FileCode, "/")
 
-	if core.GetConfig().Downloads.FfmpegDownload {
-		err = ffmpeg.DownloadHLS(parsed.Source, output)
-		if err != nil {
-			return fmt.Errorf("failed downloading hls stream with ffmpeg: %w", err)
-		}
-		return nil
-	}
-
-	masterTxt, err := request.Get(service.client, parsed.Source)
+	err = ffmpeg.DownloadHLS(parsed.Source, output)
 	if err != nil {
-		return fmt.Errorf("failed get master file: %w", err)
+		return fmt.Errorf("failed downloading hls stream with ffmpeg: %w", err)
 	}
-
-	master, err := m3u8.Parse(io.NopCloser(strings.NewReader(string(masterTxt))))
-	if err != nil {
-		return fmt.Errorf("failed parsing master file: %w", err)
-	}
-
-	baseUrl, err := GetBaseUrl(parsed.Source)
-	if err != nil {
-		return fmt.Errorf("failed getting voe baseurl: %w", err)
-	}
-
-	indexTxt, err := request.Get(service.client, baseUrl+master[0].URI)
-	if err != nil {
-		return fmt.Errorf("failed get index file: %w", err)
-	}
-
-	index, err := m3u8.ParseIndex(io.NopCloser(strings.NewReader(string(indexTxt))))
-	if err != nil {
-		return fmt.Errorf("failed parsing index: %w", err)
-	}
-
-	dir := fmt.Sprintf("%s/segments/%s/", core.GetConfig().Location.Temp, parsed.Directory)
-	err = stream.DownloadSegments(index, baseUrl, dir)
-	if err != nil {
-		return fmt.Errorf("failed to download all segments for %s: %w", dir, err)
-	}
-
-	args := []string{"-f", "concat", "-safe", "0", "-nostats", "-loglevel", "error", "-y", "input", "-c", "copy", "output"}
-	err = ffmpeg.ConvertTSFilesToVideo(dir, output, args)
-	if err != nil {
-		// TODO THIS ALSO MEANS IT FAILED IMPLEMENTATION BEFORE WAS KINDA ASS
-		return fmt.Errorf("failed creating video out of segments: %w", err)
-
-	}
-
 	return nil
+
+	// Im currently rewriting the m3u8 parser and segment downloader
+	// a recent change on voe broke this implementation
+
+	/*
+			masterTxt, err := request.Get(service.client, parsed.Source)
+			if err != nil {
+				return fmt.Errorf("failed get master file: %w", err)
+			}
+
+			master, err := m3u8.Parse(io.NopCloser(strings.NewReader(string(masterTxt))))
+			if err != nil {
+				return fmt.Errorf("failed parsing master file: %w", err)
+			}
+
+			baseUrl, err := GetBaseUrl(parsed.Source)
+			if err != nil {
+				return fmt.Errorf("failed getting voe baseurl: %w", err)
+			}
+
+			indexTxt, err := request.Get(service.client, baseUrl+master[0].URI)
+			if err != nil {
+				return fmt.Errorf("failed get index file: %w", err)
+			}
+
+			index, err := m3u8.ParseIndex(io.NopCloser(strings.NewReader(string(indexTxt))))
+			if err != nil {
+				return fmt.Errorf("failed parsing index: %w", err)
+			}
+
+			dir := fmt.Sprintf("%s/segments/%s/", core.GetConfig().Location.Temp, parsed.Directory)
+			err = stream.DownloadSegments(index, baseUrl, dir)
+			if err != nil {
+				return fmt.Errorf("failed to download all segments for %s: %w", dir, err)
+			}
+
+			args := []string{"-f", "concat", "-safe", "0", "-nostats", "-loglevel", "error", "-y", "input", "-c", "copy", "output"}
+			err = ffmpeg.ConvertTSFilesToVideo(dir, output, args)
+			if err != nil {
+				// TODO THIS ALSO MEANS IT FAILED IMPLEMENTATION BEFORE WAS KINDA ASS
+				return fmt.Errorf("failed creating video out of segments: %w", err)
+
+			}
+		return nil
+	*/
 }
 
 // Uses best available quality
