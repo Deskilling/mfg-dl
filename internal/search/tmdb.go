@@ -35,6 +35,22 @@ type tmdbResult struct {
 	VoteCount    int     `json:"vote_count"`
 	PosterPath   string  `json:"poster_path"`
 	MediaType    string  `json:"media_type"`
+
+	Adult            bool     `json:"adult"`
+	BackdropPath     string   `json:"backdrop_path"`
+	GenreIDs         []int    `json:"genre_ids"`
+	OriginalLanguage string   `json:"original_language"`
+	OriginalTitle    string   `json:"original_title"`
+	OriginalName     string   `json:"original_name"`
+	OriginCountry    []string `json:"origin_country"`
+	Softcore         bool     `json:"softcore"`
+	Video            bool     `json:"video"`
+	BsonID           string   `json:"bson_id"`
+
+	// only set for media_type person
+	Gender             int    `json:"gender"`
+	KnownForDepartment string `json:"known_for_department"`
+	ProfilePath        string `json:"profile_path"`
 }
 
 type tmdbResponse struct {
@@ -95,6 +111,16 @@ func Search(query string) (results []model.SearchResult, err error) {
 			cover = "https://image.tmdb.org/t/p/w1280" + v.PosterPath
 		}
 
+		backdrop := ""
+		if v.BackdropPath != "" {
+			backdrop = "https://image.tmdb.org/t/p/w1280" + v.BackdropPath
+		}
+
+		originalTitle := v.OriginalTitle
+		if originalTitle == "" {
+			originalTitle = v.OriginalName
+		}
+
 		results = append(results, model.SearchResult{
 			Service:        "TMDB",
 			Name:           util.NormalizeString(v.Title),
@@ -102,6 +128,22 @@ func Search(query string) (results []model.SearchResult, err error) {
 			Cover:          cover,
 			ProductionYear: v.ReleaseDate,
 			Description:    v.Overview,
+			TMDB: &model.TMDBInfo{
+				ID:               v.ID,
+				MediaType:        v.MediaType,
+				OriginalTitle:    originalTitle,
+				OriginalLanguage: v.OriginalLanguage,
+				OriginCountry:    v.OriginCountry,
+				GenreIDs:         v.GenreIDs,
+				Popularity:       v.Popularity,
+				VoteAverage:      v.VoteAverage,
+				VoteCount:        v.VoteCount,
+				Backdrop:         backdrop,
+				Adult:            v.Adult,
+				Softcore:         v.Softcore,
+				Video:            v.Video,
+				BsonID:           v.BsonID,
+			},
 		})
 	}
 

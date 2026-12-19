@@ -39,6 +39,26 @@ type SearchResult struct {
 	CoverPath      string             `json:"coverPath"`
 	ProductionYear string             `json:"productionYear"`
 	Score          map[string][]Score `json:"scores"`
+
+	// only set for results coming from the tmdb search
+	TMDB *TMDBInfo `json:"tmdb,omitempty"`
+}
+
+type TMDBInfo struct {
+	ID               int      `json:"id"`
+	MediaType        string   `json:"mediaType"`
+	OriginalTitle    string   `json:"originalTitle"`
+	OriginalLanguage string   `json:"originalLanguage"`
+	OriginCountry    []string `json:"originCountry"`
+	GenreIDs         []int    `json:"genreIds"`
+	Popularity       float64  `json:"popularity"`
+	VoteAverage      float64  `json:"voteAverage"`
+	VoteCount        int      `json:"voteCount"`
+	Backdrop         string   `json:"backdrop"`
+	Adult            bool     `json:"adult"`
+	Softcore         bool     `json:"softcore"`
+	Video            bool     `json:"video"`
+	BsonID           string   `json:"bsonId"`
 }
 
 type Season struct {
