@@ -3,53 +3,58 @@ package serienstream
 import (
 	"encoding/json"
 	"fmt"
-	"html"
+	"net/url"
 
-	"mfg-dl/internal/request"
 	"mfg-dl/internal/sites/model"
-	"mfg-dl/internal/util"
+
+	"github.com/gocolly/colly/v2"
+	"github.com/gocolly/colly/v2/debug"
 )
 
-type SearchResult struct {
+type searchResult struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 }
 
 type searchResponse struct {
-	Shows []SearchResult `json:"shows"`
+	Shows []searchResult `json:"shows"`
 }
 
-func (service *Serienstream) Search(term string) ([]model.SearchResult, error) {
-	encodedTerm := util.EncodeURIComponent(term)
+func (service *Serienstream) Search(term string) (pages []model.SearchResult, err error) {
+	c := colly.NewCollector(colly.MaxDepth(1), colly.Debugger(&debug.LogDebugger{}))
 
-	searchResults, err := request.Get(service.client, SerienstreamEndpoints["search"]+encodedTerm)
+	var scrapeErr error
+	c.OnError(func(r *colly.Response, err error) {
+		if scrapeErr == nil {
+			scrapeErr = fmt.Errorf("%s: %w", r.Request.URL, err)
+		}
+	})
+
+	c.OnResponse(func(r *colly.Response) {
+		var response searchResponse
+		err := json.Unmarshal(r.Body, &response)
+		if err != nil {
+			scrapeErr = fmt.Errorf("%s: %w", r.Request.URL, err)
+			return
+		}
+		for _, item := range response.Shows {
+			itemURL := item.URL
+			if itemURL != "" {
+				itemURL = r.Request.AbsoluteURL(itemURL)
+			}
+			if item.Name == "" || itemURL == "" {
+				continue
+			}
+			pages = append(pages, model.SearchResult{
+				Name: item.Name,
+				Url:  itemURL,
+			})
+		}
+	})
+
+	err = c.Visit(SerienstreamEndpoints["search"] + url.QueryEscape(term))
 	if err != nil {
-		return nil, fmt.Errorf("failed to GET Search for %s: %w", term, err)
+		return nil, err
 	}
-
-	parsedResults, err := ParseSearch(searchResults)
-	if err != nil {
-		return nil, fmt.Errorf("failed parsing search results: %w", err)
-	}
-
-	return parsedResults, nil
-}
-
-func ParseSearch(data []byte) (search []model.SearchResult, err error) {
-	var response searchResponse
-
-	err = json.Unmarshal(data, &response)
-	if err != nil {
-		return nil, fmt.Errorf("failed to unmarshal search results: %w", err)
-	}
-
-	for _, v := range response.Shows {
-		search = append(search, model.SearchResult{
-			Service: Name,
-			Name:    html.UnescapeString(v.Name),
-			Url:     BaseURL + v.URL,
-		})
-	}
-
-	return search, nil
+	return pages, scrapeErr
 }

@@ -3,57 +3,58 @@ package aniworld
 import (
 	"encoding/json"
 	"fmt"
-	"html"
+	"net/url"
 
-	"mfg-dl/internal/request"
 	"mfg-dl/internal/sites/model"
-	"mfg-dl/internal/util"
+
+	"github.com/gocolly/colly/v2"
+	"github.com/gocolly/colly/v2/debug"
 )
 
-type SearchResult struct {
-	Name           string `json:"name"`
-	Href           string `json:"link"`
-	Description    string `json:"description"`
-	Cover          string `json:"cover"`
-	ProductionYear string `json:"productionYear"`
+type searchResult struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
 }
 
-func (service *Aniworld) Search(term string) ([]model.SearchResult, error) {
-	encodedTerm := util.EncodeURIComponent(term)
-
-	searchResults, err := request.Get(service.client, AniEndpoints["search"]+encodedTerm)
-	if err != nil {
-		return nil, fmt.Errorf("failed to GET Search for %s: %w", term, err)
-	}
-
-	parsedResults, err := ParseSearch(searchResults)
-	if err != nil {
-		return nil, fmt.Errorf("failed parsing search results: %w", err)
-	}
-
-	return parsedResults, nil
+type searchResponse struct {
+	Shows []searchResult `json:"shows"`
 }
 
-func ParseSearch(data []byte) (search []model.SearchResult, err error) {
-	var searchResults []SearchResult
+func (service *Aniworld) Search(term string) (pages []model.SearchResult, err error) {
+	c := colly.NewCollector(colly.MaxDepth(1), colly.Debugger(&debug.LogDebugger{}))
 
-	err = json.Unmarshal(data, &searchResults)
+	var scrapeErr error
+	c.OnError(func(r *colly.Response, err error) {
+		if scrapeErr == nil {
+			scrapeErr = fmt.Errorf("%s: %w", r.Request.URL, err)
+		}
+	})
+
+	c.OnResponse(func(r *colly.Response) {
+		var response searchResponse
+		err := json.Unmarshal(r.Body, &response)
+		if err != nil {
+			scrapeErr = fmt.Errorf("%s: %w", r.Request.URL, err)
+			return
+		}
+		for _, item := range response.Shows {
+			itemURL := item.URL
+			if itemURL != "" {
+				itemURL = r.Request.AbsoluteURL(itemURL)
+			}
+			if item.Name == "" || itemURL == "" {
+				continue
+			}
+			pages = append(pages, model.SearchResult{
+				Name: item.Name,
+				Url:  itemURL,
+			})
+		}
+	})
+
+	err = c.Visit(AniEndpoints["search"] + url.QueryEscape(term))
 	if err != nil {
-		err = fmt.Errorf("failed to unmarshal search results: %w", err)
 		return nil, err
 	}
-
-	for _, v := range searchResults {
-		search = append(search, model.SearchResult{
-			Name:           html.UnescapeString(v.Name),
-			Url:            BaseURL + "/anime/stream/" + v.Href,
-			Description:    html.UnescapeString(v.Description),
-			Cover:          v.Cover,
-			ProductionYear: v.ProductionYear,
-
-			Service: Name,
-		})
-	}
-
-	return search, nil
+	return pages, scrapeErr
 }

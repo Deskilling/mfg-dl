@@ -16,7 +16,7 @@ type Endpoints map[string]string
 
 var AniEndpoints = Endpoints{
 	"default":  BaseURL,
-	"search":   BaseURL + "/ajax/seriesSearch?keyword=",
+	"search":   BaseURL + "/api/search/suggest?term=",
 	"episodes": BaseURL + "/anime/stream/",
 }
 
