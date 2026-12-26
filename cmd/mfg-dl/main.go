@@ -57,7 +57,10 @@ func main() {
 		util.ClearTerminal()
 	}
 
-	slog.Error("finished", "err", tui.Tui())
+	err := tui.Tui()
+	if err != nil {
+		slog.Error("finished", "err", tui.Tui())
+	}
 
 	// check if executed via termiinal or doubble click
 	// so it doesnt close in the end

@@ -10,7 +10,7 @@ import (
 )
 
 const Name = "Serienstream"
-const BaseURL = "http://186.2.175.5"
+const BaseURL = "https://serienstream.to"
 
 type Endpoints map[string]string
 

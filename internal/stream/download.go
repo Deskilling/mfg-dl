@@ -1,115 +1,103 @@
 package stream
 
 import (
-	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
-	"time"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
 
 	"mfg-dl/internal/core"
-	"mfg-dl/internal/request"
 
-	"github.com/Deskilling/gopkg/pkg/m3u8"
-	"github.com/cavaliergopher/grab/v3"
-	"github.com/pterm/pterm"
+	"github.com/Eyevinn/hls-m3u8/m3u8"
 )
 
-var Client = grab.NewClient()
+func segmentPath(tempPath string, i int) string {
+	return filepath.Join(tempPath, fmt.Sprintf("%d.ts", i))
+}
 
-func init() {
-	Client.HTTPClient = &http.Client{
-		Timeout: 60 * time.Second,
-		// TODO Look into better transport settings
-		Transport: request.Client.Transport,
+func initPath(tempPath string) string {
+	return filepath.Join(tempPath, "init.mp4")
+}
+
+func downloadSegments(url, output string, initMap *m3u8.Map, segments []*m3u8.MediaSegment) {
+	workers := core.GetConfig().Downloads.MaxSegmentConcurrency
+	tempPath := filepath.Join(core.GetConfig().Location.Temp, "segments")
+
+	err := os.MkdirAll(tempPath, 0o755)
+	if err != nil {
+		slog.Error("could not create temp dir", "path", tempPath, "err", err)
+		return
+	}
+
+	dir, err := os.MkdirTemp(tempPath, "*")
+	if err != nil {
+		slog.Error("could not create temp dir", "path", tempPath, "err", err)
+		return
+	}
+
+	isFMP4 := initMap != nil
+	if isFMP4 {
+		downloadSegment(url+initMap.URI, initPath(dir))
+	}
+
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+
+	var downloaded, finished atomic.Int64
+	core.Progress(0, 0)
+
+	for range workers {
+		wg.Go(func() {
+			for i := range jobs {
+				written := downloadSegment(url+segments[i].URI, segmentPath(dir, i))
+
+				done := downloaded.Add(written)
+				count := finished.Add(1)
+				core.Progress(done, done/count*int64(len(segments)))
+			}
+		})
+	}
+
+	for i := range segments {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+
+	if isFMP4 {
+		joinFMP4(dir, output, len(segments))
+	} else {
+		convertTS(dir, output)
 	}
 }
 
-func DownloadSegments(index m3u8.Index, baseURL, directory string) (err error) {
-	type job struct {
-		url  string
-		file string
-		err  error
+func downloadSegment(url, path string) int64 {
+	resp, err := Client.Get(url)
+	if err != nil {
+		slog.Error("failed requiest segment", "url", url, "err", err)
+		return 0
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		slog.Error("bad segment response", "url", url, "status", resp.StatusCode)
+		return 0
 	}
 
-	cfg := core.GetConfig().Downloads
-
-	reqs := make([]*grab.Request, 0, len(index.Segments))
-	for i, seg := range index.Segments {
-		file := fmt.Sprintf("%s%d.ts", directory, i)
-		url := baseURL + seg.URI
-
-		req, err := grab.NewRequest(file, url)
-		if err != nil {
-			return fmt.Errorf("building request for segment %d: %w", i, err)
-		}
-		reqs = append(reqs, req)
+	out, err := os.Create(path)
+	if err != nil {
+		slog.Error("failed creating segment file", "path", path, "err", err)
+		return 0
 	}
+	defer out.Close()
 
-	respCh := Client.DoBatch(cfg.MaxSegmentConcurrency, reqs...)
-
-	p, _ := pterm.DefaultProgressbar.
-		WithTotal(len(reqs)).
-		WithTitle("Downloading Segments").
-		WithRemoveWhenDone(true).
-		Start()
-
-	var failed []job
-	for resp := range respCh {
-		err := resp.Err()
-		p.Increment()
-
-		if err != nil {
-			slog.Error("Failed to download", "url", resp.Request.URL(), "file", resp.Filename, "err", err)
-			failed = append(failed, job{
-				url:  resp.Request.URL().String(),
-				file: resp.Filename,
-				err:  err,
-			})
-		}
+	written, err := io.Copy(out, resp.Body)
+	if err != nil {
+		slog.Error("faield writing segment", "url", url, "path", path, "err", err)
 	}
-
-	retryDelay := time.Duration(cfg.RetryDelay) * time.Second
-	var stillFailed []error
-	for attempt := range cfg.MaxRetires {
-		if len(failed) == 0 {
-			break
-		}
-		retryReqs := make([]*grab.Request, 0, len(failed))
-		for _, j := range failed {
-			req, err := grab.NewRequest(j.file, j.url)
-			if err != nil {
-				stillFailed = append(stillFailed, fmt.Errorf("%s: %w", j.file, err))
-				continue
-			}
-			retryReqs = append(retryReqs, req)
-		}
-
-		failed = nil
-		for resp := range Client.DoBatch(cfg.MaxSegmentConcurrency, retryReqs...) {
-			err := resp.Err()
-			if err != nil {
-				failed = append(failed, job{
-					url:  resp.Request.URL().String(),
-					file: resp.Filename,
-					err:  err,
-				})
-			}
-		}
-
-		if len(failed) > 0 && attempt < cfg.MaxRetires-1 {
-			time.Sleep(retryDelay)
-		}
-	}
-
-	for _, j := range failed {
-		slog.Error("GG on segment", "url", j.url, "path", j.file, "err", j.err)
-		stillFailed = append(stillFailed, fmt.Errorf("%s: %w", j.file, j.err))
-	}
-
-	if len(stillFailed) > 0 {
-		return fmt.Errorf("%d segment(s) failed permanently: %w", len(stillFailed), errors.Join(stillFailed...))
-	}
-
-	return nil
+	return written
 }

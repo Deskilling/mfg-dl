@@ -5,8 +5,10 @@ import (
 	"regexp"
 	"strings"
 
+	"mfg-dl/internal/core"
 	"mfg-dl/internal/ffmpeg"
 	"mfg-dl/internal/request"
+	"mfg-dl/internal/stream"
 
 	"github.com/Deskilling/gopkg/pkg/filesystem"
 )
@@ -46,10 +48,21 @@ func (service Voe) PlayerDownload(voeUrl, output string) (err error) {
 
 	parsed.Directory, _, _ = strings.Cut(parsed.FileCode, "/")
 
-	err = ffmpeg.DownloadHLS(parsed.Source, output)
-	if err != nil {
-		return fmt.Errorf("failed downloading hls stream with ffmpeg: %w", err)
+	if core.GetConfig().Downloads.FfmpegDownload {
+		err = ffmpeg.DownloadHLS(parsed.Source, output)
+		if err != nil {
+			return fmt.Errorf("failed downloading hls stream with ffmpeg: %w", err)
+		}
+
+		return nil
 	}
+
+	baseUrl, err := GetBaseUrl(parsed.Source)
+	if err != nil {
+		return fmt.Errorf("failed getting voe baseurl: %w", err)
+	}
+
+	stream.DownloadMaster(baseUrl, strings.TrimPrefix(parsed.Source, baseUrl), output)
 	return nil
 
 	// Im currently rewriting the m3u8 parser and segment downloader

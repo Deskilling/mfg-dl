@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"mfg-dl/internal/core"
+
 	"github.com/Deskilling/gopkg/pkg/filesystem"
 )
 
@@ -43,7 +45,7 @@ func DownloadHLS(url, output string) (err error) {
 		return fmt.Errorf("failed creating video file: %w", err)
 	}
 
-	// totalMicro, _ := GetTotalMicro(url)
+	totalMicro, _ := GetTotalMicro(url)
 
 	args := []string{
 		"-y",
@@ -74,14 +76,29 @@ func DownloadHLS(url, output string) (err error) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		var size, outMicro int64
 		scanner := bufio.NewScanner(stdoutPipe)
 		for scanner.Scan() {
 			line := strings.TrimSpace(scanner.Text())
+			key, value, _ := strings.Cut(line, "=")
 
-			mfg, ok := strings.CutPrefix(line, "out_time_us=")
-			if ok {
-				slog.Debug("alta", "mfg", mfg)
-				// TODO
+			switch key {
+			case "total_size":
+				n, err := strconv.ParseInt(value, 10, 64)
+				if err == nil {
+					size = n
+				}
+			case "out_time_us":
+				n, err := strconv.ParseInt(value, 10, 64)
+				if err == nil {
+					outMicro = n
+				}
+			case "progress":
+				var total int64
+				if totalMicro > 0 && outMicro > 0 {
+					total = size * int64(totalMicro) / outMicro
+				}
+				core.Progress(size, total)
 			}
 		}
 		err := scanner.Err()
